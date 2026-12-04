@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- MIT License
-Copyright (c) 2025-2026 Yuliya Kolesnikova <0009-0000-6151-7415@orcid.org>
+Copyright (c) 2025-2027 Yuliya Kolesnikova <0009-0000-6151-7415@orcid.org>
 -->
 <html lang="uk">
 <head>
@@ -118,6 +118,96 @@ header {
 }
 
 .icon-btn:hover, .icon-btn:active { background: rgba(255,255,255,0.25); }
+
+/* Tips bar */
+.tips-bar {
+  background: linear-gradient(135deg, #fff8d6, #f0f4ff);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.tips-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+  animation: tipBounce 2s ease-in-out infinite;
+}
+
+@keyframes tipBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.tips-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.tips-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 2px;
+}
+
+.tips-text {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.4;
+  opacity: 1;
+  transition: opacity 0.4s;
+}
+
+.tips-text.fading { opacity: 0; }
+
+.tips-nav {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tips-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--border);
+  cursor: pointer;
+  transition: all 0.3s;
+  border: none;
+  padding: 0;
+}
+
+.tips-dot.active { background: var(--primary); width: 18px; border-radius: 4px; }
+
+.tips-close {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 16px;
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  transition: all 0.2s;
+}
+
+.tips-close:hover { background: rgba(0,0,0,0.06); color: var(--text); }
+
+.tips-progress {
+  position: absolute;
+  bottom: 0; left: 0;
+  height: 3px;
+  background: var(--accent);
+  transition: width 0.1s linear;
+}
 
 .tabs {
   display: flex; gap: 6px; margin-bottom: 16px;
@@ -587,6 +677,11 @@ header {
   .icon-btn { width: 36px; height: 36px; font-size: 15px; }
   .api-status { display: none; }
   
+  .tips-bar { padding: 10px 12px; gap: 8px; }
+  .tips-icon { font-size: 18px; }
+  .tips-text { font-size: 12px; }
+  .tips-nav { display: none; }
+  
   .tabs { padding: 4px; gap: 4px; margin-bottom: 12px; }
   .tab { font-size: 12px; padding: 9px 10px; min-width: 75px; }
   
@@ -666,6 +761,16 @@ header {
       <button class="icon-btn" id="clearAllBtn" title="Clear data">🗑️</button>
     </div>
   </header>
+
+  <div class="tips-bar" id="tipsBar">
+    <div class="tips-icon" id="tipsIcon">💡</div>
+    <div class="tips-content">
+      <div class="tips-label" id="tipsLabel">Порада</div>
+      <div class="tips-text" id="tipsText">Завантаження порад...</div>
+    </div>
+    <div class="tips-nav" id="tipsNav"></div>
+    <button class="tips-close" id="tipsClose" title="Приховати поради">✕</button>
+  </div>
 
   <div class="tabs">
     <button class="tab active" data-tab="translate">📝 Переклад</button>
@@ -2091,8 +2196,8 @@ function renderScans() {
   const q = searchQueries.scan;
   const countEl = document.getElementById('scanCount');
 
-  if (scansCache.length === 0) {
-    list.innerHTML = '<div class="empty-state">🗂️ Немає збережених сканувань<br><br><small>Розпізнайте текст на вкладці «Фото», щоб додати сюди</small></div>';
+  if (!scansCache || scansCache.length === 0) {
+    list.innerHTML = '<div class="empty-state">🗂️ Немає збережених сканувань<br><br><small>Розпізнайте текст із фото на вкладці «Фото», щоб зберегти сюди</small></div>';
     if (countEl) countEl.textContent = '';
     return;
   }
@@ -2100,7 +2205,7 @@ function renderScans() {
   const filtered = scansCache.filter(s => matchesQuery(q, s.ocrText, s.translation));
 
   if (countEl) {
-    countEl.textContent = q ? `${filtered.length} з ${scansCache.length}` : `${scansCache.length} / ${MAX_SCANS}`;
+    countEl.textContent = q ? `${filtered.length} з ${scansCache.length}` : `${scansCache.length}`;
   }
 
   if (filtered.length === 0) {
@@ -2110,18 +2215,18 @@ function renderScans() {
 
   list.innerHTML = filtered.map(s => `
     <div class="scan-item" data-id="${s.id}">
-      <img class="scan-thumb" src="${s.thumb || ''}" alt="scan" data-action="view" data-id="${s.id}">
+      <img class="scan-thumb" src="${s.thumb || ''}" alt="scan" data-id="${s.id}" data-action="view">
       <div class="scan-body">
         <div class="history-meta">
-          <span>${flagSvg(s.srcLang)}${s.tgtLang && s.tgtLang !== s.srcLang ? ' → ' + flagSvg(s.tgtLang) : ''}</span>
+          <span>${flagSvg(s.srcLang)} → ${flagSvg(s.tgtLang)}</span>
           <span>${formatFriendlyDate(s.time)}</span>
         </div>
         <div class="scan-text-preview">${highlightMatch(s.ocrText || '', q)}</div>
-        ${s.translation ? `<div class="scan-trans-preview">${highlightMatch(s.translation, q)}</div>` : ''}
+        <div class="scan-trans-preview">${highlightMatch(s.translation || '', q)}</div>
         <div class="item-actions">
-          <button class="btn btn-secondary" data-action="view" data-id="${s.id}">👁️ Переглянути</button>
           <button class="btn btn-secondary" data-action="copy" data-id="${s.id}">📋 Копіювати</button>
           <button class="btn btn-secondary" data-action="speak" data-id="${s.id}">🔊 Озвучити</button>
+          <button class="btn btn-secondary" data-action="reuse" data-id="${s.id}">📝 У переклад</button>
           <button class="btn btn-danger" data-action="del" data-id="${s.id}">🗑️ Видалити</button>
         </div>
       </div>
@@ -2137,115 +2242,82 @@ function renderScans() {
       if (!rec) return;
 
       if (action === 'view') {
-        await viewScan(rec);
+        let imgSrc = rec.thumb;
+        if (rec.image instanceof Blob) {
+          imgSrc = await blobToDataURL(rec.image);
+        }
+        await alertModal(
+          'Скановане зображення',
+          `<img src="${imgSrc}" alt="scan">
+           <p class="muted">${formatFriendlyDate(rec.time)}</p>
+           <pre>${escapeHtml(rec.ocrText || '')}</pre>
+           <p style="color:var(--primary)"><strong>Переклад:</strong></p>
+           <pre>${escapeHtml(rec.translation || '')}</pre>`,
+          'info'
+        );
       } else if (action === 'copy') {
-        const txt = rec.translation || rec.ocrText || '';
-        navigator.clipboard?.writeText(txt);
+        navigator.clipboard?.writeText(rec.translation || rec.ocrText || '');
         showToast('Скопійовано!', 'success');
       } else if (action === 'speak') {
-        const txt = rec.translation || rec.ocrText || '';
-        const lang = rec.translation ? rec.tgtLang : rec.srcLang;
-        speakWithButton(el, txt, lang);
+        speakWithButton(el, rec.translation || rec.ocrText || '', rec.tgtLang || 'en');
+      } else if (action === 'reuse') {
+        Object.assign(state, {
+          srcLang: rec.srcLang || 'uk',
+          tgtLang: rec.tgtLang || 'en',
+          srcText: rec.ocrText || '',
+          tgtText: rec.translation || '',
+        });
+        switchTab('translate');
+        restoreUI();
       } else if (action === 'del') {
-        const ok = await confirmModal(
-          'Видалити сканування?',
-          '<p>Це зображення та розпізнаний текст будуть видалені.</p>',
-          { danger: true, okLabel: 'Видалити', icon: 'warn' }
-        );
+        const ok = await confirmModal('Видалити скан?', '<p>Це видалить зображення та розпізнаний текст.</p>', { danger: true, okLabel: 'Видалити', icon: 'warn' });
         if (ok) {
-          try {
-            await scanDelete(id);
-            await refreshScans();
-            showToast('Видалено', 'success');
-          } catch (err) {
-            showToast('Помилка видалення', 'error');
-          }
+          try { await scanDelete(id); } catch(e) {}
+          await refreshScans();
+          showToast('Видалено', 'success');
         }
       }
     };
   });
 }
 
-// View a scan in a modal with full image + text
-async function viewScan(rec) {
-  let imgUrl = rec.thumb || '';
-  if (rec.image instanceof Blob) {
-    imgUrl = URL.createObjectURL(rec.image);
-  }
-  const body = `
-    <img src="${imgUrl}" alt="scan" style="max-width:100%;border-radius:10px;margin-bottom:10px">
-    <div class="section-title">Розпізнаний текст ${flagSvg(rec.srcLang)}</div>
-    <pre>${escapeHtml(rec.ocrText || '')}</pre>
-    ${rec.translation ? `
-      <div class="section-title" style="margin-top:10px">Переклад ${flagSvg(rec.tgtLang)}</div>
-      <pre style="color:var(--primary)">${escapeHtml(rec.translation)}</pre>
-    ` : ''}
-    ${rec.provider ? `<p class="muted">Провайдер: ${escapeHtml(rec.provider)}</p>` : ''}
-    <p class="muted">${formatFriendlyDate(rec.time)}</p>
-  `;
-  await showModal({
-    title: 'Перегляд сканування',
-    body,
-    icon: 'info',
-    buttons: [{ label: 'Закрити', type: 'primary', value: true }],
-  });
-  if (rec.image instanceof Blob && imgUrl.startsWith('blob:')) {
-    try { URL.revokeObjectURL(imgUrl); } catch(e) {}
-  }
-}
-
 function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str == null ? '' : String(str);
-  return div.innerHTML;
-}
-
-// ============ SAVE BUTTON STATE ============
-function isCurrentSaved() {
-  return state.saved.some(s =>
-    s.src === state.srcText &&
-    s.tgt === state.tgtText &&
-    s.srcLang === state.srcLang &&
-    s.tgtLang === state.tgtLang
-  );
+  return (str || '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
 }
 
 function updateSaveButton() {
   const btn = document.getElementById('saveBtn');
   if (!btn) return;
-  if (state.srcText && state.tgtText && isCurrentSaved()) {
+  const exists = state.saved.some(s =>
+    s.src === state.srcText && s.tgt === state.tgtText &&
+    s.srcLang === state.srcLang && s.tgtLang === state.tgtLang
+  );
+  if (exists && state.tgtText.trim()) {
     btn.classList.add('saved');
-    btn.innerHTML = '✅ Збережено';
+    btn.innerHTML = '✓ Збережено';
   } else {
     btn.classList.remove('saved');
     btn.innerHTML = '⭐ Зберегти';
   }
 }
 
-// ============ LANGUAGE SELECT SETUP ============
-function initLangSelects() {
-  const mainLangs = ['uk', 'en', 'pl', 'de', 'cs'];
-  buildLangSelect('srcLang', mainLangs, LANG_LABELS.translate);
-  buildLangSelect('tgtLang', mainLangs, LANG_LABELS.translate);
-  buildLangSelect('photoTgtLang', mainLangs, LANG_LABELS.translate);
-  buildLangSelect('phraseLang', mainLangs.filter(l => l !== 'uk'), LANG_LABELS.translate);
-}
-
-// ============ RESTORE UI FROM STATE ============
 async function restoreUI() {
   document.getElementById('srcLang').value = state.srcLang;
   document.getElementById('tgtLang').value = state.tgtLang;
   document.getElementById('srcText').value = state.srcText || '';
   document.getElementById('tgtText').value = state.tgtText || '';
-  document.getElementById('photoTgtLang').value = state.photoTgtLang;
   document.getElementById('photoSrcLang').value = state.photoSrcLang;
+  document.getElementById('photoTgtLang').value = state.photoTgtLang;
   document.getElementById('phraseLang').value = state.phraseLang;
 
-  // Context tags
   document.querySelectorAll('#contextTags .tag').forEach(t => {
     t.classList.toggle('active', t.dataset.ctx === state.context);
   });
+
   updateContextNote();
+  updateSaveButton();
 
   // Restore photo from IndexedDB
   if (state.hasPhoto) {
@@ -2253,23 +2325,16 @@ async function restoreUI() {
       const blob = await idbGet(IDB_PHOTO_KEY);
       if (blob instanceof Blob) {
         setPreviewFromBlob(blob);
-        document.getElementById('photoPlaceholder').classList.add('hidden');
         document.getElementById('photoPreview').classList.remove('hidden');
+        document.getElementById('photoPlaceholder').classList.add('hidden');
         document.getElementById('photoArea').classList.add('has-image');
         document.getElementById('removePhotoBtn').classList.remove('hidden');
-      } else {
-        state.hasPhoto = false;
       }
-    } catch (e) {
-      state.hasPhoto = false;
-    }
+    } catch(e) { console.warn('photo restore failed', e); }
   }
-
   if (state.ocrResult) {
     document.getElementById('ocrResult').value = state.ocrResult;
   }
-
-  updateSaveButton();
 }
 
 function updateContextNote() {
@@ -2283,7 +2348,232 @@ function updateContextNote() {
   }
 }
 
-// ============ MAIN TRANSLATE ACTION ============
+function initLangSelects() {
+  const order = ['uk', 'en', 'pl', 'de', 'cs'];
+  buildLangSelect('srcLang', order, LANG_LABELS.translate);
+  buildLangSelect('tgtLang', order, LANG_LABELS.translate);
+  buildLangSelect('photoTgtLang', order, LANG_LABELS.translate);
+  buildLangSelect('phraseLang', order.filter(l => l !== 'uk'), LANG_LABELS.translate);
+}
+
+// ============ ROTATING TIPS / HINTS ============
+const TIPS = [
+  { icon: '🎯', label: 'Точність', text: 'Оберіть контекст (юридичний, медичний, банк) перед перекладом для точніших термінів.' },
+  { icon: '📷', label: 'Фото', text: 'На вкладці «Фото» можна розпізнати текст із документів, бланків та форм.' },
+  { icon: '🎤', label: 'Голос', text: 'Натисніть «Голос» і продиктуйте текст — він автоматично з\'явиться в полі перекладу.' },
+  { icon: '🔊', label: 'Озвучення', text: 'Натисніть «Озвучити», щоб прослухати правильну вимову перекладу.' },
+  { icon: '⭐', label: 'Збереження', text: 'Зберігайте важливі переклади в «Збережені», щоб швидко знаходити їх пізніше.' },
+  { icon: '💬', label: 'Фрази', text: 'У вкладці «Фрази» є готові корисні вирази для екстрених ситуацій, лікаря та документів.' },
+  { icon: '🔍', label: 'Пошук', text: 'Використовуйте пошук в історії, збережених та скануваннях, щоб швидко знайти потрібне.' },
+  { icon: '💾', label: 'Резервна копія', text: 'Натисніть 💾 у шапці, щоб зберегти всі дані в архів (переклади, скани, фото).' },
+  { icon: '📥', label: 'Відновлення', text: 'Кнопка 📥 дозволяє відновити всі ваші дані з раніше збереженого архіву.' },
+  { icon: '⇄', label: 'Обмін мовами', text: 'Кнопка ⇄ швидко міняє місцями мови та тексти перекладу.' },
+  { icon: '🔒', label: 'Приватність', text: 'Усі дані зберігаються лише на вашому пристрої і не передаються третім особам.' },
+  { icon: '📝', label: 'Редагування', text: 'Поле перекладу можна редагувати вручну перед копіюванням чи збереженням.' },
+  { icon: '🗂️', label: 'Сканування', text: 'Історія сканувань зберігає до 100 останніх фото разом із розпізнаним текстом.' },
+  { icon: '💯', label: 'Безкоштовно', text: 'Застосунок повністю безкоштовний — переклад забезпечують кілька AI-сервісів.' },
+];
+
+const TipsManager = (() => {
+  let currentIndex = 0;
+  let rotateTimer = null;
+  let progressTimer = null;
+  const ROTATE_MS = 8000;
+  const HIDE_KEY = 'shvydkoperetlad_tips_hidden';
+  let dismissed = false;
+
+  const bar = () => document.getElementById('tipsBar');
+  const iconEl = () => document.getElementById('tipsIcon');
+  const labelEl = () => document.getElementById('tipsLabel');
+  const textEl = () => document.getElementById('tipsText');
+  const navEl = () => document.getElementById('tipsNav');
+
+  function buildDots() {
+    const nav = navEl();
+    if (!nav) return;
+    nav.innerHTML = TIPS.map((_, i) =>
+      `<button class="tips-dot${i === 0 ? ' active' : ''}" data-tip="${i}" aria-label="Порада ${i+1}"></button>`
+    ).join('');
+    nav.querySelectorAll('.tips-dot').forEach(dot => {
+      dot.onclick = () => {
+        show(parseInt(dot.dataset.tip, 10), true);
+        restart();
+      };
+    });
+  }
+
+  function updateDots() {
+    const nav = navEl();
+    if (!nav) return;
+    nav.querySelectorAll('.tips-dot').forEach((dot, i) => {
+      dot.classList.toggle('active', i === currentIndex);
+    });
+  }
+
+  function show(index, immediate = false) {
+    currentIndex = ((index % TIPS.length) + TIPS.length) % TIPS.length;
+    const tip = TIPS[currentIndex];
+    const txt = textEl();
+    if (!txt) return;
+
+    const apply = () => {
+      iconEl().textContent = tip.icon;
+      labelEl().textContent = tip.label;
+      txt.textContent = tip.text;
+      txt.classList.remove('fading');
+      updateDots();
+    };
+
+    if (immediate) {
+      apply();
+    } else {
+      txt.classList.add('fading');
+      setTimeout(apply, 400);
+    }
+  }
+
+  function next() {
+    show(currentIndex + 1);
+  }
+
+  function startProgress() {
+    const barEl = bar();
+    if (!barEl) return;
+    let prog = barEl.querySelector('.tips-progress');
+    if (!prog) {
+      prog = document.createElement('div');
+      prog.className = 'tips-progress';
+      barEl.appendChild(prog);
+    }
+    let elapsed = 0;
+    const step = 100;
+    prog.style.width = '0%';
+    clearInterval(progressTimer);
+    progressTimer = setInterval(() => {
+      elapsed += step;
+      const pct = Math.min(100, (elapsed / ROTATE_MS) * 100);
+      prog.style.width = pct + '%';
+    }, step);
+  }
+
+  function restart() {
+    clearInterval(rotateTimer);
+    rotateTimer = setInterval(() => {
+      next();
+      startProgress();
+    }, ROTATE_MS);
+    startProgress();
+  }
+
+  function stop() {
+    clearInterval(rotateTimer);
+    clearInterval(progressTimer);
+  }
+
+  function hide() {
+    dismissed = true;
+    const barEl = bar();
+    if (barEl) barEl.classList.add('hidden');
+    stop();
+    try { localStorage.setItem(HIDE_KEY, '1'); } catch(e) {}
+  }
+
+  function init() {
+    // Respect previous dismissal
+    try {
+      if (localStorage.getItem(HIDE_KEY) === '1') {
+        const barEl = bar();
+        if (barEl) barEl.classList.add('hidden');
+        return;
+      }
+    } catch(e) {}
+
+    buildDots();
+    // Random starting tip so users see variety
+    show(Math.floor(Math.random() * TIPS.length), true);
+    restart();
+
+    const closeBtn = document.getElementById('tipsClose');
+    if (closeBtn) closeBtn.onclick = hide;
+
+    const barEl = bar();
+    if (barEl) {
+      // Pause on hover, resume on leave
+      barEl.addEventListener('mouseenter', stop);
+      barEl.addEventListener('mouseleave', () => { if (!dismissed) restart(); });
+    }
+
+    // Pause rotation when tab is hidden to save resources
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stop();
+      else if (!dismissed) restart();
+    });
+  }
+
+  return { init };
+})();
+
+// ============ SPEECH RECOGNITION ============
+let recognition = null;
+let isListening = false;
+
+function initMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const micBtn = document.getElementById('micBtn');
+  if (!SR) {
+    micBtn.style.display = 'none';
+    return;
+  }
+  recognition = new SR();
+  recognition.continuous = false;
+  recognition.interimResults = true;
+
+  recognition.onresult = (e) => {
+    let transcript = '';
+    for (let i = 0; i < e.results.length; i++) {
+      transcript += e.results[i][0].transcript;
+    }
+    document.getElementById('srcText').value = transcript;
+    state.srcText = transcript;
+  };
+  recognition.onend = () => {
+    isListening = false;
+    micBtn.innerHTML = '🎤 Голос';
+    micBtn.classList.remove('speaking');
+    saveState();
+  };
+  recognition.onerror = (e) => {
+    isListening = false;
+    micBtn.innerHTML = '🎤 Голос';
+    micBtn.classList.remove('speaking');
+    if (e.error === 'not-allowed') {
+      showToast('Немає доступу до мікрофона', 'error');
+    } else if (e.error !== 'aborted') {
+      showToast('Помилка розпізнавання голосу', 'error');
+    }
+  };
+}
+
+function toggleMic() {
+  if (!recognition) return;
+  const micBtn = document.getElementById('micBtn');
+  if (isListening) {
+    recognition.stop();
+    return;
+  }
+  recognition.lang = SPEECH_LANG_MAP[state.srcLang] || 'uk-UA';
+  try {
+    recognition.start();
+    isListening = true;
+    micBtn.innerHTML = '⏹ Стоп';
+    micBtn.classList.add('speaking');
+  } catch(e) {
+    showToast('Не вдалося запустити мікрофон', 'error');
+  }
+}
+
+// ============ EVENT HANDLERS ============
+
 async function doTranslate() {
   const text = document.getElementById('srcText').value.trim();
   if (!text) {
@@ -2300,45 +2590,75 @@ async function doTranslate() {
   btn.innerHTML = '<span class="loader"></span> Переклад...';
   btn.disabled = true;
 
-  state.srcText = text;
-  state.srcLang = document.getElementById('srcLang').value;
-  state.tgtLang = document.getElementById('tgtLang').value;
-
   try {
     const { translation, provider } = await translate(text, state.srcLang, state.tgtLang);
-    state.tgtText = translation;
     document.getElementById('tgtText').value = translation;
-
-    // Provider badge
-    const provInfo = document.getElementById('providerInfo');
-    const provBadge = document.getElementById('providerBadge');
-    provBadge.textContent = provider;
-    provInfo.classList.remove('hidden');
+    state.srcText = text;
+    state.tgtText = translation;
 
     incrementUsage('translate');
 
-    // Add to history
+    document.getElementById('providerInfo').classList.remove('hidden');
+    document.getElementById('providerBadge').textContent = provider;
+
     state.history.unshift({
       src: text, tgt: translation,
       srcLang: state.srcLang, tgtLang: state.tgtLang,
       context: state.context, time: Date.now(),
-      provider,
     });
     if (state.history.length > 200) state.history = state.history.slice(0, 200);
 
     saveState();
     updateSaveButton();
-    showToast('Перекладено!', 'success');
   } catch (e) {
     console.error(e);
-    await alertModal('Помилка перекладу', `<p>${escapeHtml(e.message)}</p>`, 'warn');
+    await alertModal('Помилка перекладу', `<p>${e.message}</p>`, 'warn');
   } finally {
     btn.innerHTML = orig;
     btn.disabled = false;
   }
 }
 
-// ============ OCR ACTION ============
+async function handleImageFile(file) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    showToast('Оберіть зображення', 'error');
+    return;
+  }
+  try {
+    await idbPut(IDB_PHOTO_KEY, file);
+    state.hasPhoto = true;
+    state.ocrResult = '';
+    document.getElementById('ocrResult').value = '';
+    setPreviewFromBlob(file);
+    document.getElementById('photoPreview').classList.remove('hidden');
+    document.getElementById('photoPlaceholder').classList.add('hidden');
+    document.getElementById('photoArea').classList.add('has-image');
+    document.getElementById('removePhotoBtn').classList.remove('hidden');
+    saveState();
+  } catch(e) {
+    console.error(e);
+    showToast('Не вдалося зберегти зображення', 'error');
+  }
+}
+
+async function removePhoto() {
+  try { await idbDelete(IDB_PHOTO_KEY); } catch(e) {}
+  state.hasPhoto = false;
+  state.ocrResult = '';
+  if (_activeObjectURL) {
+    try { URL.revokeObjectURL(_activeObjectURL); } catch(e) {}
+    _activeObjectURL = null;
+  }
+  document.getElementById('photoPreview').classList.add('hidden');
+  document.getElementById('photoPreview').src = '';
+  document.getElementById('photoPlaceholder').classList.remove('hidden');
+  document.getElementById('photoArea').classList.remove('has-image');
+  document.getElementById('removePhotoBtn').classList.add('hidden');
+  document.getElementById('ocrResult').value = '';
+  saveState();
+}
+
 async function doOCR() {
   if (!state.hasPhoto) {
     showToast('Спочатку оберіть фото', 'warn');
@@ -2352,27 +2672,17 @@ async function doOCR() {
   const btn = document.getElementById('ocrBtn');
   const orig = btn.innerHTML;
   btn.disabled = true;
+  btn.innerHTML = '<span class="loader"></span> Підготовка...';
 
-  const srcLang = document.getElementById('photoSrcLang').value;
-  const tgtLang = document.getElementById('photoTgtLang').value;
-  state.photoSrcLang = srcLang;
-  state.photoTgtLang = tgtLang;
-
-  let imageBlob = null;
   try {
-    imageBlob = await idbGet(IDB_PHOTO_KEY);
-    if (!(imageBlob instanceof Blob)) throw new Error('Фото не знайдено');
+    const blob = await idbGet(IDB_PHOTO_KEY);
+    if (!(blob instanceof Blob)) throw new Error('Фото не знайдено');
 
-    btn.innerHTML = '<span class="loader"></span> Розпізнавання...';
-    const ocrText = await performOCR(imageBlob, srcLang);
-    const cleanText = (ocrText || '').trim();
+    const srcLang = document.getElementById('photoSrcLang').value;
+    const tgtLang = document.getElementById('photoTgtLang').value;
 
-    if (!cleanText) {
-      document.getElementById('ocrResult').value = '';
-      showToast('Текст не розпізнано', 'warn');
-      return;
-    }
-
+    const rawText = await performOCR(blob, srcLang);
+    const cleanText = (rawText || '').trim();
     let finalText = cleanText;
     let translation = '';
     let provider = '';
@@ -2393,14 +2703,17 @@ async function doOCR() {
     document.getElementById('ocrResult').value = finalText;
     state.ocrResult = finalText;
     incrementUsage('scan');
+    state.photoSrcLang = srcLang;
+    state.photoTgtLang = tgtLang;
+    saveState();
 
-    // Save scan to history with thumbnail
+    // Save to scan history
     try {
-      const thumb = await makeThumbnail(imageBlob, 160);
+      const thumb = await makeThumbnail(blob, 160);
       const record = {
         id: 'scan_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
         time: Date.now(),
-        image: imageBlob,
+        image: blob,
         thumb,
         ocrText: cleanText,
         translation,
@@ -2410,227 +2723,22 @@ async function doOCR() {
       };
       await scanAdd(record);
       await scanTrim();
-      scansCache = await scanGetAll();
-    } catch (e) {
-      console.warn('Scan save failed:', e);
-    }
+    } catch(e) { console.warn('scan save failed', e); }
 
-    saveState();
     showToast('Готово!', 'success');
   } catch (e) {
     console.error(e);
-    await alertModal('Помилка розпізнавання', `<p>${escapeHtml(e.message)}</p>`, 'warn');
+    await alertModal('Помилка розпізнавання', `<p>${e.message}</p>`, 'warn');
   } finally {
     btn.innerHTML = orig;
     btn.disabled = false;
   }
 }
 
-// ============ PHOTO HANDLING ============
-async function handlePhotoFile(file) {
-  if (!file || !file.type.startsWith('image/')) {
-    showToast('Оберіть зображення', 'warn');
-    return;
-  }
-  try {
-    await idbPut(IDB_PHOTO_KEY, file);
-    state.hasPhoto = true;
-    state.ocrResult = '';
-    document.getElementById('ocrResult').value = '';
-    setPreviewFromBlob(file);
-    document.getElementById('photoPlaceholder').classList.add('hidden');
-    document.getElementById('photoPreview').classList.remove('hidden');
-    document.getElementById('photoArea').classList.add('has-image');
-    document.getElementById('removePhotoBtn').classList.remove('hidden');
-    saveState();
-    showToast('Фото завантажено', 'success');
-  } catch (e) {
-    console.error(e);
-    showToast('Помилка завантаження фото', 'error');
-  }
-}
-
-async function removePhoto() {
-  try { await idbDelete(IDB_PHOTO_KEY); } catch(e) {}
-  state.hasPhoto = false;
-  state.ocrResult = '';
-  if (_activeObjectURL) {
-    try { URL.revokeObjectURL(_activeObjectURL); } catch(e) {}
-    _activeObjectURL = null;
-  }
-  document.getElementById('photoPreview').src = '';
-  document.getElementById('ocrResult').value = '';
-  document.getElementById('photoPlaceholder').classList.remove('hidden');
-  document.getElementById('photoPreview').classList.add('hidden');
-  document.getElementById('photoArea').classList.remove('has-image');
-  document.getElementById('removePhotoBtn').classList.add('hidden');
-  saveState();
-}
-
-// ============ SPEECH RECOGNITION (MIC) ============
-function initMic() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const micBtn = document.getElementById('micBtn');
-  if (!SR) {
-    micBtn.style.display = 'none';
-    return;
-  }
-  let recognizing = false;
-  let recognition = null;
-
-  micBtn.onclick = () => {
-    if (recognizing && recognition) {
-      recognition.stop();
-      return;
-    }
-    recognition = new SR();
-    recognition.lang = SPEECH_LANG_MAP[state.srcLang] || 'uk-UA';
-    recognition.interimResults = true;
-    recognition.continuous = false;
-
-    let finalText = '';
-    recognition.onstart = () => {
-      recognizing = true;
-      micBtn.innerHTML = '⏹ Стоп';
-      micBtn.classList.add('speaking');
-    };
-    recognition.onresult = (e) => {
-      let interim = '';
-      finalText = '';
-      for (let i = 0; i < e.results.length; i++) {
-        const t = e.results[i][0].transcript;
-        if (e.results[i].isFinal) finalText += t;
-        else interim += t;
-      }
-      document.getElementById('srcText').value = finalText || interim;
-    };
-    recognition.onerror = (e) => {
-      if (e.error !== 'aborted' && e.error !== 'no-speech') {
-        showToast('Помилка мікрофона: ' + e.error, 'error');
-      }
-    };
-    recognition.onend = () => {
-      recognizing = false;
-      micBtn.innerHTML = '🎤 Голос';
-      micBtn.classList.remove('speaking');
-      const val = document.getElementById('srcText').value.trim();
-      if (val) state.srcText = val;
-    };
-    try {
-      recognition.start();
-    } catch (e) {
-      showToast('Не вдалося запустити мікрофон', 'error');
-    }
-  };
-}
-
-// ============ INFO MODAL ============
-async function showInfo() {
-  // Build voice info
-  let voiceInfo = '';
-  try {
-    const vs = await TTS.loadVoices();
-    if (vs && vs.length) {
-      const langs = ['uk', 'en', 'pl', 'de', 'cs'];
-      const found = langs.map(l => {
-        const target = SPEECH_LANG_MAP[l].toLowerCase();
-        const short = target.split('-')[0];
-        const has = vs.find(v => (v.lang||'').toLowerCase() === target ||
-                                  (v.lang||'').toLowerCase().startsWith(short+'-') ||
-                                  (v.lang||'').toLowerCase() === short);
-        return `<li>${l.toUpperCase()}: ${has ? '✅ ' + has.name : '⚠️ не знайдено'}</li>`;
-      }).join('');
-      voiceInfo = `<p><strong>🔊 Голоси озвучення:</strong></p><ul>${found}</ul>`;
-    } else {
-      voiceInfo = '<p class="muted">⚠️ Голоси озвучення недоступні в цьому браузері</p>';
-    }
-  } catch(e) {}
-
-  await alertModal(
-    'ШвидкоПереклад',
-    `<p>Безкоштовний AI-перекладач зі спеціалізацією на офіційних документах, медичних та юридичних термінах.</p>
-     <p><strong>🌐 Переклад:</strong></p>
-     <ul>
-       <li>Google Translate (основний)</li>
-       <li>MyMemory (5000 слів/день)</li>
-       <li>LibreTranslate (резервний)</li>
-     </ul>
-     <p><strong>📷 OCR:</strong> Tesseract.js у браузері</p>
-     ${voiceInfo}
-     <p><strong>🔒 Приватність:</strong> Дані зберігаються локально (LocalStorage + IndexedDB), не передаються на сервери</p>
-     <p><strong>🌍 Мови:</strong> 🇺🇦 🇬🇧 🇵🇱 🇩🇪 🇨🇿</p>`,
-    'info'
-  );
-}
-
-// ============ CLEAR ALL DATA ============
-async function clearAllData() {
-  const ok = await confirmModal(
-    'Очистити всі дані?',
-    `<p>Буде видалено <strong>все</strong>:</p>
-     <ul>
-       <li>Історія та збережені переклади</li>
-       <li>Історія сканувань та зображення</li>
-       <li>Поточне фото</li>
-     </ul>
-     <p class="muted">Рекомендуємо спочатку зробити резервну копію (💾).</p>`,
-    { danger: true, okLabel: 'Очистити все', icon: 'warn' }
-  );
-  if (!ok) return;
-
-  try {
-    localStorage.removeItem(STORE_KEY);
-    await idbClearStore();
-    await scanClear();
-    state = {
-      srcLang: 'uk', tgtLang: 'en',
-      srcText: '', tgtText: '',
-      context: 'general', activeTab: 'translate',
-      history: [], saved: [],
-      hasPhoto: false, ocrResult: '',
-      photoSrcLang: 'uk', photoTgtLang: 'en',
-      phraseCat: 'emergency', phraseLang: 'en',
-    };
-    scansCache = [];
-    saveState();
-    await removePhoto();
-    await restoreUI();
-    renderHistory();
-    renderSaved();
-    renderScans();
-    switchTab('translate');
-    showToast('Усі дані очищено', 'success');
-  } catch (e) {
-    console.error(e);
-    showToast('Помилка очищення', 'error');
-  }
-}
-
-// ============ EVENT BINDINGS ============
 function bindEvents() {
-  // Tabs
   document.querySelectorAll('.tab').forEach(tab => {
     tab.onclick = () => switchTab(tab.dataset.tab);
   });
-
-  // Translate
-  document.getElementById('translateBtn').onclick = doTranslate;
-  document.getElementById('swapBtn').onclick = () => {
-    const s = document.getElementById('srcLang').value;
-    const t = document.getElementById('tgtLang').value;
-    document.getElementById('srcLang').value = t;
-    document.getElementById('tgtLang').value = s;
-    const srcT = document.getElementById('srcText').value;
-    const tgtT = document.getElementById('tgtText').value;
-    document.getElementById('srcText').value = tgtT;
-    document.getElementById('tgtText').value = srcT;
-    Object.assign(state, {
-      srcLang: t, tgtLang: s,
-      srcText: tgtT, tgtText: srcT,
-    });
-    saveState();
-    updateSaveButton();
-  };
 
   document.getElementById('srcLang').onchange = (e) => {
     state.srcLang = e.target.value; saveState();
@@ -2638,6 +2746,16 @@ function bindEvents() {
   document.getElementById('tgtLang').onchange = (e) => {
     state.tgtLang = e.target.value; saveState();
   };
+  document.getElementById('swapBtn').onclick = () => {
+    TTS.stop();
+    [state.srcLang, state.tgtLang] = [state.tgtLang, state.srcLang];
+    const srcVal = document.getElementById('srcText').value;
+    const tgtVal = document.getElementById('tgtText').value;
+    state.srcText = tgtVal; state.tgtText = srcVal;
+    restoreUI();
+    saveState();
+  };
+
   document.getElementById('srcText').oninput = (e) => {
     state.srcText = e.target.value;
   };
@@ -2646,11 +2764,11 @@ function bindEvents() {
     updateSaveButton();
   };
 
+  document.getElementById('translateBtn').onclick = doTranslate;
+  document.getElementById('micBtn').onclick = toggleMic;
   document.getElementById('clearSrcBtn').onclick = () => {
     document.getElementById('srcText').value = '';
-    document.getElementById('tgtText').value = '';
     state.srcText = '';
-    state.tgtText = '';
     saveState();
   };
 
@@ -2661,78 +2779,73 @@ function bindEvents() {
     showToast('Скопійовано!', 'success');
   };
 
-  document.getElementById('speakBtn').onclick = () => {
-    const btn = document.getElementById('speakBtn');
-    const txt = document.getElementById('tgtText').value;
-    if (btn._speakToken !== undefined && TTS.isCurrent(btn._speakToken)) {
+  const speakBtn = document.getElementById('speakBtn');
+  speakBtn.onclick = () => {
+    if (speakBtn._speakToken !== undefined && TTS.isCurrent(speakBtn._speakToken)) {
       TTS.stop();
       return;
     }
+    const txt = document.getElementById('tgtText').value;
     if (!txt.trim()) { showToast('Немає тексту для озвучення', 'warn'); return; }
     const off = TTS.onChange((active) => {
-      if (active) btn._speakToken = active.token;
+      if (active) speakBtn._speakToken = active.token;
       off();
     });
-    TTS.speak({ text: txt, lang: state.tgtLang, button: btn });
+    TTS.speak({ text: txt, lang: state.tgtLang, button: speakBtn });
   };
 
   document.getElementById('saveBtn').onclick = () => {
-    if (!state.srcText || !state.tgtText) {
-      showToast('Спочатку перекладіть текст', 'warn');
-      return;
+    const txt = document.getElementById('tgtText').value.trim();
+    const src = document.getElementById('srcText').value.trim();
+    if (!txt || !src) { showToast('Немає чого зберігати', 'warn'); return; }
+    const idx = state.saved.findIndex(s =>
+      s.src === src && s.tgt === txt &&
+      s.srcLang === state.srcLang && s.tgtLang === state.tgtLang
+    );
+    if (idx >= 0) {
+      state.saved.splice(idx, 1);
+      saveState();
+      updateSaveButton();
+      showToast('Видалено зі збережених', 'success');
+    } else {
+      state.saved.unshift({
+        src, tgt: txt,
+        srcLang: state.srcLang, tgtLang: state.tgtLang,
+        time: Date.now(),
+      });
+      saveState();
+      updateSaveButton();
+      showToast('Збережено! ⭐', 'success');
     }
-    if (isCurrentSaved()) {
-      showToast('Вже збережено', 'warn');
-      return;
-    }
-    state.saved.unshift({
-      src: state.srcText, tgt: state.tgtText,
-      srcLang: state.srcLang, tgtLang: state.tgtLang,
-      time: Date.now(),
-    });
-    if (state.saved.length > 200) state.saved = state.saved.slice(0, 200);
-    saveState();
-    updateSaveButton();
-    showToast('Збережено!', 'success');
   };
 
-  // Context tags
-  document.querySelectorAll('#contextTags .tag').forEach(tag => {
-    tag.onclick = () => {
-      state.context = tag.dataset.ctx;
-      document.querySelectorAll('#contextTags .tag').forEach(t =>
-        t.classList.toggle('active', t === tag));
-      updateContextNote();
-      saveState();
-    };
-  });
+  document.getElementById('contextTags').onclick = (e) => {
+    const tag = e.target.closest('.tag');
+    if (!tag) return;
+    state.context = tag.dataset.ctx;
+    document.querySelectorAll('#contextTags .tag').forEach(t => t.classList.remove('active'));
+    tag.classList.add('active');
+    updateContextNote();
+    saveState();
+  };
 
-  // Photo
-  document.getElementById('uploadBtn').onclick = () =>
-    document.getElementById('fileInput').click();
-  document.getElementById('cameraBtn').onclick = () =>
-    document.getElementById('cameraInput').click();
+  // Photo tab
+  document.getElementById('uploadBtn').onclick = () => document.getElementById('fileInput').click();
+  document.getElementById('cameraBtn').onclick = () => document.getElementById('cameraInput').click();
+  document.getElementById('fileInput').onchange = (e) => handleImageFile(e.target.files[0]);
+  document.getElementById('cameraInput').onchange = (e) => handleImageFile(e.target.files[0]);
   document.getElementById('photoArea').onclick = (e) => {
-    if (!state.hasPhoto && e.target.closest('#photoPlaceholder')) {
+    if (!state.hasPhoto && !e.target.closest('button')) {
       document.getElementById('fileInput').click();
     }
   };
-  document.getElementById('fileInput').onchange = (e) => {
-    if (e.target.files[0]) handlePhotoFile(e.target.files[0]);
-    e.target.value = '';
-  };
-  document.getElementById('cameraInput').onchange = (e) => {
-    if (e.target.files[0]) handlePhotoFile(e.target.files[0]);
-    e.target.value = '';
-  };
   document.getElementById('removePhotoBtn').onclick = removePhoto;
   document.getElementById('ocrBtn').onclick = doOCR;
-
-  document.getElementById('photoSrcLang').onchange = (e) => {
-    state.photoSrcLang = e.target.value; saveState();
-  };
   document.getElementById('photoTgtLang').onchange = (e) => {
     state.photoTgtLang = e.target.value; saveState();
+  };
+  document.getElementById('photoSrcLang').onchange = (e) => {
+    state.photoSrcLang = e.target.value; saveState();
   };
 
   document.getElementById('copyOcrBtn').onclick = () => {
@@ -2742,36 +2855,36 @@ function bindEvents() {
     showToast('Скопійовано!', 'success');
   };
 
-  document.getElementById('speakOcrBtn').onclick = () => {
-    const btn = document.getElementById('speakOcrBtn');
-    const txt = document.getElementById('ocrResult').value;
-    if (btn._speakToken !== undefined && TTS.isCurrent(btn._speakToken)) {
+  const speakOcrBtn = document.getElementById('speakOcrBtn');
+  speakOcrBtn.onclick = () => {
+    if (speakOcrBtn._speakToken !== undefined && TTS.isCurrent(speakOcrBtn._speakToken)) {
       TTS.stop();
       return;
     }
+    const txt = document.getElementById('ocrResult').value;
     if (!txt.trim()) { showToast('Немає тексту для озвучення', 'warn'); return; }
     const off = TTS.onChange((active) => {
-      if (active) btn._speakToken = active.token;
+      if (active) speakOcrBtn._speakToken = active.token;
       off();
     });
-    TTS.speak({ text: txt, lang: state.photoTgtLang, button: btn });
+    TTS.speak({ text: txt, lang: state.photoTgtLang, button: speakOcrBtn });
   };
 
   // Phrases
-  document.querySelectorAll('#phraseCategories .tag').forEach(tag => {
-    tag.onclick = () => {
-      state.phraseCat = tag.dataset.cat;
-      saveState();
-      renderPhrases();
-    };
-  });
+  document.getElementById('phraseCategories').onclick = (e) => {
+    const tag = e.target.closest('.tag');
+    if (!tag) return;
+    state.phraseCat = tag.dataset.cat;
+    saveState();
+    renderPhrases();
+  };
   document.getElementById('phraseLang').onchange = (e) => {
     state.phraseLang = e.target.value;
     saveState();
     renderPhrases();
   };
 
-  // Search bars
+  // Search inputs
   document.getElementById('historySearch').oninput = (e) => {
     searchQueries.history = e.target.value;
     renderHistory();
@@ -2788,9 +2901,7 @@ function bindEvents() {
   // Clear buttons
   document.getElementById('clearHistBtn').onclick = async () => {
     if (state.history.length === 0) { showToast('Історія вже порожня', 'warn'); return; }
-    const ok = await confirmModal('Очистити історію?',
-      '<p>Всю історію перекладів буде видалено.</p>',
-      { danger: true, okLabel: 'Очистити', icon: 'warn' });
+    const ok = await confirmModal('Очистити історію?', '<p>Всю історію перекладів буде видалено.</p>', { danger: true, okLabel: 'Очистити', icon: 'warn' });
     if (ok) {
       state.history = [];
       saveState();
@@ -2798,43 +2909,96 @@ function bindEvents() {
       showToast('Історію очищено', 'success');
     }
   };
-
   document.getElementById('clearSavedBtn').onclick = async () => {
     if (state.saved.length === 0) { showToast('Немає збережених', 'warn'); return; }
-    const ok = await confirmModal('Очистити збережені?',
-      '<p>Усі збережені переклади буде видалено.</p>',
-      { danger: true, okLabel: 'Очистити', icon: 'warn' });
+    const ok = await confirmModal('Очистити збережені?', '<p>Всі збережені переклади буде видалено.</p>', { danger: true, okLabel: 'Очистити', icon: 'warn' });
     if (ok) {
       state.saved = [];
       saveState();
       renderSaved();
       updateSaveButton();
-      showToast('Очищено', 'success');
+      showToast('Збережені очищено', 'success');
     }
   };
-
   document.getElementById('clearScansBtn').onclick = async () => {
-    if (scansCache.length === 0) { showToast('Немає сканувань', 'warn'); return; }
-    const ok = await confirmModal('Очистити сканування?',
-      '<p>Усі збережені сканування та зображення буде видалено.</p>',
-      { danger: true, okLabel: 'Очистити', icon: 'warn' });
+    if (!scansCache || scansCache.length === 0) { showToast('Немає сканувань', 'warn'); return; }
+    const ok = await confirmModal('Очистити сканування?', '<p>Всю історію сканувань та зображення буде видалено.</p>', { danger: true, okLabel: 'Очистити', icon: 'warn' });
     if (ok) {
-      await scanClear();
-      scansCache = [];
-      renderScans();
-      showToast('Очищено', 'success');
+      try { await scanClear(); } catch(e) {}
+      await refreshScans();
+      showToast('Сканування очищено', 'success');
     }
   };
 
-  // Header actions
-  document.getElementById('infoBtn').onclick = showInfo;
-  document.getElementById('clearAllBtn').onclick = clearAllData;
+  // Backup / Restore
   document.getElementById('backupBtn').onclick = backupToZip;
-  document.getElementById('restoreBtn').onclick = () =>
-    document.getElementById('restoreInput').click();
+  document.getElementById('restoreBtn').onclick = () => document.getElementById('restoreInput').click();
   document.getElementById('restoreInput').onchange = (e) => {
-    if (e.target.files[0]) restoreFromZip(e.target.files[0]);
+    const file = e.target.files[0];
+    if (file) restoreFromZip(file);
     e.target.value = '';
+  };
+
+  // Info
+  document.getElementById('infoBtn').onclick = async () => {
+    // Build voice info
+    let voiceInfo = '';
+    try {
+      const vs = await TTS.loadVoices();
+      if (vs && vs.length) {
+        const langs = ['uk', 'en', 'pl', 'de', 'cs'];
+        const found = langs.map(l => {
+          const target = SPEECH_LANG_MAP[l].toLowerCase();
+          const short = target.split('-')[0];
+          const has = vs.find(v => (v.lang||'').toLowerCase() === target ||
+                                    (v.lang||'').toLowerCase().startsWith(short+'-') ||
+                                    (v.lang||'').toLowerCase() === short);
+          return `<li>${l.toUpperCase()}: ${has ? '✅ ' + has.name : '⚠️ не знайдено'}</li>`;
+        }).join('');
+        voiceInfo = `<p><strong>🔊 Голоси озвучення:</strong></p><ul>${found}</ul>`;
+      } else {
+        voiceInfo = '<p class="muted">⚠️ Голоси озвучення недоступні в цьому браузері</p>';
+      }
+    } catch(e) {}
+  
+    await alertModal(
+      'ШвидкоПереклад',
+      `<p>Безкоштовний AI-перекладач зі спеціалізацією на офіційних документах, медичних та юридичних термінах.</p>
+       <p><strong>🌐 Переклад:</strong></p>
+       <ul>
+         <li>Google Translate (основний)</li>
+         <li>MyMemory (5000 слів/день)</li>
+         <li>LibreTranslate (резервний)</li>
+       </ul>
+       <p><strong>📷 OCR:</strong> Tesseract.js у браузері</p>
+       ${voiceInfo}
+       <p><strong>🔒 Приватність:</strong> Дані зберігаються локально (LocalStorage + IndexedDB), не передаються на сервери</p>
+       <p><strong>🌍 Мови:</strong> 🇺🇦 🇬🇧 🇵🇱 🇩🇪 🇨🇿</p>`,
+      'info'
+    );
+  };
+
+  // Clear all
+  document.getElementById('clearAllBtn').onclick = async () => {
+    const ok = await confirmModal(
+      'Видалити всі дані?',
+      `<p>Це видалить <strong>всі</strong> ваші дані:</p>
+       <ul>
+         <li>Історію та збережені переклади</li>
+         <li>Історію сканувань та зображення</li>
+         <li>Поточне фото та налаштування</li>
+       </ul>
+       <p class="muted">Ця дія незворотна. Рекомендуємо спершу зберегти архів 💾.</p>`,
+      { danger: true, okLabel: 'Видалити все', icon: 'warn' }
+    );
+    if (!ok) return;
+    try {
+      localStorage.removeItem(STORE_KEY);
+      localStorage.removeItem(USAGE_KEY);
+      await idbClearStore();
+      await scanClear();
+    } catch(e) {}
+    location.reload();
   };
 }
 
@@ -2844,6 +3008,7 @@ async function init() {
   loadUsage();
   initLangSelects();
   bindEvents();
+  TipsManager.init();
   initMic();
   await restoreUI();
   await refreshScans();
