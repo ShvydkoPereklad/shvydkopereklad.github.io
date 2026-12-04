@@ -15,12 +15,12 @@
 - 🎤 **Voice input** — speak instead of typing
 - 🔊 **Smart text-to-speech** — listen to translations with one-click stop toggle
 - 💬 **Phrasebook** — curated useful phrases for emergencies, medicine, documents, housing, and work
+- 💡 **Rotating tips** — helpful, auto-cycling hints introduce every feature at a glance (dismissible)
 - 📚 **History** — automatic saving of your last 200 translations
 - ⭐ **Saved translations** — bookmark important translations for quick access (up to 200)
 - 💾 **Backup & Restore** — export all your data to a portable ZIP archive and restore it anytime, anywhere
 - 🔒 **Privacy-first** — all data stored locally, never leaves your browser
 - 📱 **Mobile-optimized** — responsive design for phones, tablets, and desktops
-- 🛡️ **Daily fair-use limits** — keeps free APIs available for everyone (resets at midnight)
 - 🌍 **5 languages** — Ukrainian 🇺🇦 · English 🇬🇧 · Polish 🇵🇱 · German 🇩🇪 · Czech 🇨🇿
 
 ## 🚀 How It Works
@@ -40,6 +40,16 @@ Powered by [Tesseract.js](https://tesseract.projectnaptha.com/) — runs entirel
 - Automatically keeps your **100 newest scans** (older ones are trimmed)
 - Full-screen viewer to review the original image alongside text and translation
 - Per-scan actions: View, Copy, Speak, Delete
+
+### Rotating Tips Bar
+A friendly hints bar surfaces the app's capabilities without a tutorial:
+- Auto-cycles through **14 helpful tips** every 8 seconds with a smooth fade transition
+- **Progress bar** shows time until the next tip
+- **Clickable dots** to jump to any tip manually (desktop)
+- **Pause on hover** so you can read at your own pace
+- **Dismissible** — the ✕ button hides it permanently (remembered via LocalStorage)
+- **Battery-friendly** — rotation pauses when the browser tab is hidden
+- **Random start** — a different tip greets you each session
 
 ### Backup & Restore
 Portable data ownership powered by [JSZip](https://stuk.github.io/jszip/):
@@ -110,7 +120,7 @@ Language selectors and list items use crisp **inline SVG flags** instead of emoj
 - **IndexedDB (v2)** for image storage and scan history — with a dedicated time-indexed `scans` object store
 - Canvas-based thumbnail generation (160px JPEG @ 70% quality)
 - Inline SVG flags for consistent cross-platform rendering
-- LocalStorage for settings, history, and saved translations
+- LocalStorage for settings, history, saved translations, and tips-dismissal state
 - Custom modal system (no native browser dialogs)
 - Progressive Web App ready
 
@@ -155,7 +165,7 @@ Ways you can help:
 
 ## 📄 License
 
-MIT © 2025-2026 Yuliya Kolesnikova
+MIT © 2025-2027 Yuliya Kolesnikova
 
 ---
 
